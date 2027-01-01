@@ -11,6 +11,10 @@
 
 ### Added
 
+- **面板目标仓库可切换**：顶栏那行路径就是当前仓库，点开可粘绝对路径切换；选择记在
+  localStorage，刷新后仍生效。`@分支` 提问、切/完成版本、DSH 会话的 cwd 全部跟着它走。
+- **未初始化的仓库给引导不出错**：目标目录没有 `tree.json` 时，右栏给出「这个目录还没有
+  版本树」卡片与三个动作——「初始化这个仓库」（幂等建 v0）/「换个仓库」/「重试」。
 - **本地开发链路（改完立刻是本机在用的那份）**：`pnpm run link:local` 把 PATH 上现成的
   `dsh-git` 启动器原地覆盖成转发到本仓库（PATH 一字不动，已开终端立即生效；
   `unlink:local` 按备份还原）；`pnpm run build` 结束后自动跑 `link-local --auto` 与
@@ -61,6 +65,18 @@
 
 ### Changed
 
+- **插件默认目标仓库改为「跟着 dsh 启动目录」**：以前固定取插件自己所在的仓库，于是在
+  任何别的仓库里起 `dsh web` 都读到 NOT_FOUND（go-read 就是这么复现的）。现在的顺序是
+  「显式配置 → 启动目录（含 tree.json 优先）→ 插件自带仓库」，`/dsh-git/info` 多回
+  `repoSource` 与 `repoOptions`。
+- **面板样式改用宿主主题 token**：原先引用的 `--dsw-alias-accent` / `--dsw-alias-bg-layer` /
+  `--dsw-alias-success` 等名字在 dsh 里并不存在，于是回退到写死的浅色值，深色主题下整块发白。
+  现在全部改用真实存在的 `--dsw-alias-*`（bg-base / bg-layer-1 / border-l3 / label-* /
+  state-* / button-primary-fill / radius-* / ds-font-family-code），尺寸对齐宿主列表页
+  （行高 34、字号 13、圆角 12、控件高 28）。
+- **行数门禁加「结构性豁免」名单**：`plugin/lib/client.js` 是 dsh 客户端的单文件模块表
+  （一次 eval 一个 factory，没有 import，拆开要引打包器），门禁按名单跳过并在**输出里逐个
+  列出来**，登记表仍保持空表；eslint 侧同步豁免 max-lines。
 - 纯 CLI 命令的路由声明改为显式 `http: null`；不写（缺省）在装载期报错。
 - 页面不再登记在后端：删除 `core/views.ts`、`web/frontend/registry.ts` 与三方对账测试；页面清单的唯一来源是 `routes/*.ts`。
 - `GET /api/settings` 不再返回 `views`；`setting` 只保存「怎么摆」（分组 / 隐藏 / 顺序），不再校验页面 id 是否存在。

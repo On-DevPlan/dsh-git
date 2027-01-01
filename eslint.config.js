@@ -151,10 +151,11 @@ export default tseslint.config(
   {
     // dsh 插件的浏览器半边（plugin/lib/client.js）**必须是一个文件**：
     // dsh 客户端的模块表单次 eval 一个 factory，没有 import，也没有构建步骤
-    // （拆成多个文件得引打包器）。所以「单文件字符数」这条产品约束在这里
-    // 结构上做不到——明确豁免，并只针对这一个文件，不强扩散到其它代码。
+    // （拆成多个文件得引打包器）。所以「单文件行数 / 字符数」这两条产品约束
+    // 在这里结构上做不到——明确豁免，并只针对这一个文件，不强扩散到其它代码。
+    // 行数门禁那边对同一路径用「结构性豁免」名单放行，并在输出里逐个列出来。
     files: ['plugin/lib/client.js'],
-    rules: { 'local/max-file-chars': 'off' },
+    rules: { 'local/max-file-chars': 'off', 'max-lines': 'off' },
   },
 
   {

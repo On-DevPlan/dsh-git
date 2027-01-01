@@ -70,6 +70,37 @@ function isDshGitRoot(dir) {
 /** 本包自己所在的 dsh-git 仓库根（开发期不用手填 repo 就能直接用）。 */
 const SELF_REPO = isDshGitRoot(resolve(PKG_ROOT, '..')) ? resolve(PKG_ROOT, '..') : '';
 
+/** 目录里有 tree.json（或 .bak）就是 dsh-git 仓库——面板真正要打开的那一个。 */
+function hasTree(dir) {
+  if (!dir) return false;
+  try { return existsSync(join(dir, 'tree.json')) || existsSync(join(dir, 'tree.json.bak')); } catch { return false; }
+}
+
+function isGitRepo(dir) {
+  if (!dir) return false;
+  try { return existsSync(join(dir, '.git')); } catch { return false; }
+}
+
+/**
+ * 默认目标仓库：显式配置 → dsh 启动目录（用户通常就在自己的仓库里起 dsh）→ 插件自带仓库。
+ *
+ * 早先的默认值是「插件自带仓库」，于是从任何仓库里启动 dsh web 都会去读 dsh-git 自己，
+ * 面板上只剩 NOT_FOUND（go-read 的现场就是这么来的）。这里的顺序保证：只要用户在
+ * 某个 dsh-git 仓库里启动，面板打开的就是它；开发期在自己仓库里启动也照样能跑。
+ */
+function pickRepo(configured, hostCwd) {
+  if (configured) return { repo: configured, repoSource: 'config' };
+  const candidates = [
+    { path: hostCwd, source: 'cwd' },
+    { path: SELF_REPO, source: 'plugin-repo' },
+  ].filter((c) => c.path);
+  const withTree = candidates.find((c) => hasTree(c.path));
+  if (withTree) return { repo: withTree.path, repoSource: withTree.source };
+  const git = candidates.find((c) => isGitRepo(c.path));
+  if (git) return { repo: git.path, repoSource: git.source };
+  return { repo: hostCwd || SELF_REPO || process.cwd(), repoSource: 'fallback' };
+}
+
 function normalizeBase(input) {
   const raw = String(input || DEFAULTS.dshGitUrl).trim().replace(/\/+$/, '');
   try {
@@ -114,8 +145,12 @@ async function readBody(req) {
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULTS, ...(config && typeof config === 'object' ? config : {}) };
   const baseUrl = normalizeBase(cfg.dshGitUrl);
-  // 目标仓库：插件配置优先；没配就用本包所在仓库根，再退到 Host 进程 cwd。
-  const repo = toAbsolute(cfg.repo) || SELF_REPO;
+  // 目标仓库：插件配置优先；没配就跟着 dsh 启动目录走（见 pickRepo）。
+  const hostCwd = process.cwd();
+  const picked = pickRepo(toAbsolute(cfg.repo), hostCwd);
+  const repo = picked.repo;
+  // 面板上可一键切换的其它候选（已解析的绝对路径，去重）。
+  const repoOptions = [...new Set([repo, hostCwd, SELF_REPO].filter(Boolean))];
   let child = null;
   let starting = null;
   let lastError = null;
@@ -234,6 +269,8 @@ export function apply(ctx, config = {}) {
         apiBase: PROXY_PREFIX,
         cli: String(cfg.cli || 'dsh-git'),
         repo: repo || process.cwd(),
+        repoSource: picked.repoSource,
+        repoOptions,
         hostCwd: process.cwd(),
       });
     },
@@ -292,3 +329,5 @@ export function apply(ctx, config = {}) {
     },
   }), `dsh-git: ${PROXY_PREFIX}/*`);
 }
+
+export const __test__ = { pickRepo, hasTree, isGitRepo };

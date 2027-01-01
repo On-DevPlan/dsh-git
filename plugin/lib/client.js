@@ -28,7 +28,11 @@ const FULL_ACCESS = 'danger-full-access';
 /** 与 dsh 侧栏导航对齐：slots 注册 UI，layout 启动，remote 发起会话，permissionPresets 切完全权限。 */
 const inject = ['slots', 'layout', 'remote', 'remote:session', 'remote:permissionPresets'];
 const STATUS_LABEL = { planned: '计划中', active: '进行中', done: '已完成', abandoned: '已放弃' };
-const STATUS_COLOR = { planned: 'var(--dsw-alias-label-tertiary, #8a8a8a)', active: 'var(--dsw-alias-accent, #2f7bf6)', done: 'var(--dsw-alias-success, #2f9e5f)', abandoned: 'var(--dsw-alias-label-tertiary, #8a8a8a)' };
+// 状态色只走宿主主题 token（--dsw-alias-state-*）：浅色 / 深色各自解析，不写死色值。
+const STATUS_COLOR = {
+  planned: 'var(--dsw-alias-label-tertiary)', active: 'var(--dsw-alias-state-business-primary)',
+  done: 'var(--dsw-alias-state-done-primary)', abandoned: 'var(--dsw-alias-label-caption)',
+};
 
 function errText(error) {
   if (!error) return '未知错误';
@@ -59,6 +63,20 @@ function uuid() {
   return (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
     ? globalThis.crypto.randomUUID()
     : `dshgit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** 面板里手选过的目标仓库（localStorage）：换仓库后刷新页面仍然记得。 */
+const REPO_KEY = 'dsh-git-plugin:repo';
+
+function readRepoOverride() {
+  try { return window.localStorage.getItem(REPO_KEY) || ''; } catch { return ''; }
+}
+
+function writeRepoOverride(repo) {
+  try {
+    if (repo) window.localStorage.setItem(REPO_KEY, repo);
+    else window.localStorage.removeItem(REPO_KEY);
+  } catch { /* 隐私模式不持久化 */ }
 }
 
 /** 把会话切到完全权限（砂箱不限工作区、审批 never）；失败只告警，不阻断提问。 */
@@ -216,39 +234,55 @@ function askPrompt(info, tree, shows, question, mentions) {
   return parts.join('\n');
 }
 
-// ---- 样式（统一、克制：一层面板，两栏，不堆装饰） ----
-
+// ---- 样式 ----
+//
+// 一行一个约定：**所有颜色 / 圆角 / 字体都只能引用 dsh 主题 token**（--dsw-*），
+// 不写死色值。早先用的 --dsw-alias-bg-layer / --dsw-alias-accent / --dsw-alias-success
+// 这些名字宿主根本没有，回退到硬编码浅色值，于是深色主题下面板整块发白——这才是
+// 「风格和 dsh 不一致」的根因。尺寸与行样式取白宿主列表页（行高 34 / 字号 13 / 圆角 12）。
 const C = {
-  bg: 'var(--dsw-alias-bg-base, #fff)',
-  bgSoft: 'var(--dsw-alias-bg-layer, #fafafa)',
-  border: 'var(--dsw-alias-border-subtle, rgba(127,127,127,.24))',
-  text: 'var(--dsw-alias-label-primary, #1f2328)',
-  text2: 'var(--dsw-alias-label-secondary, #5c6370)',
-  text3: 'var(--dsw-alias-label-tertiary, #8b949e)',
+  bg: 'var(--dsw-alias-bg-base)', layer: 'var(--dsw-alias-bg-layer-1)', layer2: 'var(--dsw-alias-bg-overlay)',
+  line: 'var(--dsw-alias-border-l3)', lineStrong: 'var(--dsw-alias-border-l4)',
+  text: 'var(--dsw-alias-label-primary)', text2: 'var(--dsw-alias-label-secondary)',
+  text3: 'var(--dsw-alias-label-tertiary)', caption: 'var(--dsw-alias-label-caption)',
+  hover: 'var(--dsw-alias-interactive-bg-hover)', accent: 'var(--dsw-alias-state-business-primary)',
+  onAccent: 'var(--dsw-alias-label-primary-foreground)', danger: 'var(--dsw-alias-state-error-primary)',
+  ok: 'var(--dsw-alias-state-success-primary)',
 };
+const MONO = "var(--ds-font-family-code), 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace";
+const R = { sm: 'var(--dsw-radius-sm, 8px)', md: 'var(--dsw-radius-md, 12px)', lg: 'var(--dsw-radius-lg, 16px)' };
 
 const S = {
-  page: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, background: C.bg, color: C.text, fontSize: 13 },
-  bar: { display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto', height: 34, padding: '0 10px', borderBottom: `1px solid ${C.border}` },
-  title: { fontWeight: 600 },
-  dim: { color: C.text3, fontSize: 12 },
-  grow: { flex: 1 },
-  btn: { appearance: 'none', border: `1px solid ${C.border}`, borderRadius: 6, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, lineHeight: '20px', padding: '0 8px', cursor: 'pointer' },
-  btnPrimary: { appearance: 'none', border: '1px solid transparent', borderRadius: 6, background: 'var(--dsw-alias-accent, #2f7bf6)', color: '#fff', font: 'inherit', fontSize: 12, lineHeight: '22px', padding: '0 12px', cursor: 'pointer' },
+  page: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, background: C.bg, color: C.text, fontSize: 14, lineHeight: '22px' },
+  bar: { display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto', minHeight: 52, boxSizing: 'border-box', padding: '8px 16px', borderBottom: '0.5px solid ' + C.line },
+  title: { fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap' },
+  dim: { color: C.caption, fontSize: 12, lineHeight: '18px' },
+  grow: { flex: '1 1 auto' },
+  btn: { appearance: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 28, boxSizing: 'border-box', border: '0.5px solid transparent', borderRadius: R.sm, boxShadow: 'inset 0 0 0 0.5px ' + C.line, background: 'transparent', color: C.text, font: 'inherit', fontSize: 12, lineHeight: '18px', padding: '0 10px', cursor: 'pointer', whiteSpace: 'nowrap' },
+  btnPrimary: { appearance: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 28, boxSizing: 'border-box', border: 0, borderRadius: R.sm, background: 'var(--dsw-alias-button-primary-fill)', color: C.onAccent, font: 'inherit', fontSize: 12, lineHeight: '18px', padding: '0 12px', cursor: 'pointer', whiteSpace: 'nowrap' },
+  repoBtn: { appearance: 'none', display: 'inline-flex', alignItems: 'center', height: 24, maxWidth: 430, minWidth: 0, padding: '0 6px', border: 0, borderRadius: R.sm, background: 'transparent', color: C.caption, fontFamily: MONO, fontSize: 12, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  repoEditor: { display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 auto', minWidth: 0 },
+  field: { flex: '1 1 auto', minWidth: 120, height: 32, boxSizing: 'border-box', border: '0.5px solid ' + C.lineStrong, borderRadius: R.md, background: C.layer, color: C.text, fontFamily: MONO, fontSize: 12, padding: '0 10px', outline: 'none' },
   body: { flex: '1 1 auto', minHeight: 0, display: 'flex' },
-  left: { flex: '0 0 320px', minWidth: 220, overflow: 'auto', borderRight: `1px solid ${C.border}`, padding: '6px 4px' },
+  left: { flex: '0 0 300px', minWidth: 220, overflow: 'auto', boxSizing: 'border-box', padding: '8px 6px', borderRight: '0.5px solid ' + C.line },
   right: { flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' },
-  detail: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', padding: '10px 14px' },
-  row: { display: 'flex', alignItems: 'baseline', gap: 6, padding: '3px 6px', borderRadius: 5, cursor: 'pointer', minWidth: 0 },
-  rowActive: { background: 'var(--dsw-alias-bg-layer, #f2f4f7)' },
-  mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12 },
-  chip: { fontSize: 11, padding: '0 5px', borderRadius: 999, border: `1px solid ${C.border}`, color: C.text2, whiteSpace: 'nowrap' },
-  ask: { flex: '0 0 auto', borderTop: `1px solid ${C.border}`, padding: '8px 10px', position: 'relative', background: C.bgSoft },
-  textarea: { width: '100%', minHeight: 56, maxHeight: 160, resize: 'vertical', boxSizing: 'border-box', font: 'inherit', fontSize: 13, lineHeight: 1.5, color: 'inherit', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 6, padding: '6px 8px', outline: 'none' },
-  picker: { position: 'absolute', left: 10, right: 10, bottom: '100%', maxHeight: 200, overflow: 'auto', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.14)', padding: 4, zIndex: 20 },
-  pickItem: { display: 'flex', alignItems: 'baseline', gap: 6, padding: '5px 8px', borderRadius: 5, cursor: 'pointer' },
-  err: { color: 'var(--dsw-alias-danger, #d1242f)' },
-  dot: { display: 'inline-block', width: 7, height: 7, borderRadius: 4, background: '#3aa55a', marginRight: 5 },
+  detail: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', padding: '16px 20px' },
+  row: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 34, boxSizing: 'border-box', padding: '5px 8px', borderRadius: R.md, cursor: 'pointer', minWidth: 0 },
+  rowActive: { background: C.hover },
+  mono: { fontFamily: MONO, fontSize: 12 },
+  chip: { fontSize: 11, lineHeight: '16px', padding: '0 6px', borderRadius: 999, background: C.layer2, color: C.text2, whiteSpace: 'nowrap' },
+  ask: { flex: '0 0 auto', borderTop: '0.5px solid ' + C.line, padding: '10px 16px 12px', position: 'relative' },
+  textarea: { width: '100%', minHeight: 60, maxHeight: 160, resize: 'vertical', boxSizing: 'border-box', font: 'inherit', fontSize: 14, lineHeight: 1.5, color: C.text, background: C.layer, border: '0.5px solid ' + C.lineStrong, borderRadius: R.md, padding: '8px 10px', outline: 'none' },
+  picker: { position: 'absolute', left: 16, right: 16, bottom: '100%', maxHeight: 220, overflow: 'auto', background: 'var(--dsw-menu-surface-fill, ' + C.layer2 + ')', backdropFilter: 'blur(24px)', border: '0.5px solid ' + C.line, borderRadius: R.lg, boxShadow: '0 12px 32px rgba(0,0,0,.16)', padding: 6, zIndex: 20 },
+  pickItem: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 32, boxSizing: 'border-box', padding: '5px 8px', borderRadius: R.sm, cursor: 'pointer' },
+  err: { color: C.danger },
+  dot: { display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: C.ok, marginRight: 6 },
+  card: { display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 460, padding: '28px 20px' },
+  cardTitle: { fontSize: 14, fontWeight: 500 },
+  cardText: { fontSize: 13, lineHeight: '20px', color: C.text2 },
+  cardHint: { fontSize: 12, lineHeight: '18px', color: C.caption },
+  actions: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  label: { flex: '0 0 64px', color: C.caption, fontSize: 12, lineHeight: '18px' },
 };
 
 /** 侧栏图标（单色线稿，跟 currentColor 走）。 */
@@ -300,15 +334,15 @@ function TreeRow(props) {
     onClick: () => props.onSelect(n.version),
     title: `${n.version} · ${n.branch}${n.branchExists ? ` · ${n.head}` : '（分支未建）'}`,
   },
-  n.current ? h('span', { style: { color: 'var(--dsw-alias-accent, #2f7bf6)' } }, '●') : h('span', { style: { color: C.text3 } }, n.depth === 0 ? '○' : '·'),
+  n.current ? h('span', { style: { color: C.accent } }, '●') : h('span', { style: { color: C.caption } }, props.depth === 0 ? '○' : '·'),
   h('span', { style: { ...S.mono, fontWeight: active ? 600 : 400, whiteSpace: 'nowrap' } }, n.version),
   h(Badge, { color: STATUS_COLOR[n.status] }, STATUS_LABEL[n.status] || n.status),
   n.branchExists && n.aheadOfBase ? h('span', { style: S.dim }, `+${n.aheadOfBase}`) : null,
   n.branchExists && n.aheadOfBase === 0 ? h('span', { style: S.dim }, '空') : null,
-  n.dirty ? h(Badge, { color: 'var(--dsw-alias-warning, #bf8700)' }, '未提交') : null,
+  n.dirty ? h(Badge, { color: 'var(--dsw-alias-state-warn-primary)' }, '未提交') : null,
   !n.branchExists ? h(Badge, { color: C.text3 }, '分支未建') : null,
   h('span', {
-    style: { ...S.dim, flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+    style: { ...S.dim, fontSize: 13, color: C.text2, flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   }, n.title || n.subject || ''),
   hover
     ? h('span', {
@@ -323,8 +357,10 @@ function TreeRow(props) {
 function VersionDetail(props) {
   const show = props.show;
   if (!show) {
-    return h('div', { style: { color: C.text3 } },
-      '选左边的版本加载它；或者直接在下方提问里用 @ 引用分支。');
+    return h('div', { style: S.card },
+      h('div', { style: S.cardTitle }, '还没选版本'),
+      h('div', { style: S.cardText }, '从左边选一个版本查看它的现场：分支、相对起点的提交与改动文件。'),
+      h('div', { style: S.cardHint }, '也可以直接在下方提问，用 @ 引用一个或多个分支。'));
   }
   const meta = [
     ['分支', show.branch + (show.branchExists ? '' : '（未建）')],
@@ -336,13 +372,13 @@ function VersionDetail(props) {
   ];
   return h('div', null,
     h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' } },
-      h('span', { style: { ...S.mono, fontSize: 15, fontWeight: 600 } }, show.version),
+      h('span', { style: { ...S.mono, fontSize: 16, fontWeight: 500 } }, show.version),
       h(Badge, { color: STATUS_COLOR[show.status] }, STATUS_LABEL[show.status] || show.status),
       show.title ? h('span', { style: { color: C.text2 } }, show.title) : null,
-      show.current ? h(Badge, { color: 'var(--dsw-alias-accent, #2f7bf6)' }, '当前分支') : null),
-    h('div', { style: { margin: '8px 0 10px' } },
+      show.current ? h(Badge, { color: C.accent }, '当前分支') : null),
+    h('div', { style: { margin: '10px 0 12px' } },
       meta.map(([k, v]) => h('div', { key: k, style: { display: 'flex', gap: 8, padding: '1px 0' } },
-        h('span', { style: { ...S.dim, flex: '0 0 64px' } }, k),
+        h('span', { style: S.label }, k),
         h('span', { style: { ...S.mono, wordBreak: 'break-all' } }, v)))),
     h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 } },
       h('button', {
@@ -375,12 +411,38 @@ function VersionDetail(props) {
       : null);
 }
 
+/**
+ * 右栏的失败现场：区分「这个目录还不是 dsh-git 仓库」与其它错误，两种都给得出下一步。
+ */
+function TreeFallback(props) {
+  const err = props.error || {};
+  const missing = err.code === 'NOT_FOUND';
+  return h('div', { style: S.card, 'data-dsh-git-fallback': '', 'data-code': err.code || '' },
+    h('div', { style: S.cardTitle }, missing ? '这个目录还没有版本树' : '版本树读取失败'),
+    h('div', { style: { ...S.mono, color: C.text2, wordBreak: 'break-all' } }, props.repo || '（未指定仓库）'),
+    h('div', { style: S.cardText }, missing
+      ? 'dsh-git 把版本关系存在仓库根的 tree.json 里。初始化会建根版本 v0、写 tree.json 与 .dsh-git/，幂等，可重跑。'
+      : (err.message || '未知错误')),
+    h('div', { style: S.actions },
+      missing
+        ? h('button', { type: 'button', style: S.btnPrimary, disabled: props.busy, onClick: props.onInit },
+          props.busy ? '初始化中…' : '初始化这个仓库')
+        : null,
+      h('button', { type: 'button', style: S.btn, onClick: props.onPick }, '换个仓库'),
+      h('button', { type: 'button', style: S.btn, disabled: props.busy, onClick: props.onRetry }, '重试')),
+    missing
+      ? h('div', { style: S.cardHint }, '想看的不是这个目录就先换仓库；面板会记住你选的仓库，刷新后仍生效。')
+      : null);
+}
+
 /** 主页面。 */
 function GitPage(props) {
-  const api = props.api;
-  const sendPrompt = props.sendPrompt;
   const [info, setInfo] = React.useState(null);
+  // 目标仓库是面板的一等状态：首屏取 Host 的默认值，手选后写 localStorage。
+  const [repo, setRepo] = React.useState('');
+  const [repoDraft, setRepoDraft] = React.useState(null);
   const [tree, setTree] = React.useState(null);
+  const [treeError, setTreeError] = React.useState(null);
   const [show, setShow] = React.useState(null);
   const [selected, setSelected] = React.useState(null);
   const [text, setText] = React.useState('');
@@ -393,6 +455,11 @@ function GitPage(props) {
   const selectedRef = React.useRef(null);
   const textRef = React.useRef(null);
 
+  // 所有后端调用都带上当前目标仓库（Host 代理按 repo 转发），换仓库后才不会读错地方。
+  const api = React.useCallback((path, options) => props.api(path, { ...(options || {}), repo }), [props.api, repo]);
+  // 交给 DSH 的会话 cwd 也跟着当前仓库走。
+  const sendPrompt = React.useCallback((prompt) => props.sendPrompt(prompt, repo), [props.sendPrompt, repo]);
+
   /** 选中一个版本（唯一入口，保证 selectedRef 与 state 同步）。 */
   const select = React.useCallback((version) => {
     selectedRef.current = version;
@@ -403,12 +470,15 @@ function GitPage(props) {
     try {
       const next = await api('/api/version/tree');
       setTree(next);
+      setTreeError(null);
       setError('');
       const cur = next.nodes.find((n) => n.current);
       if (cur && !selectedRef.current) select(cur.version);
       return next;
     } catch (e) {
-      setError(errText(e));
+      // 树读不出来是「这个仓库的状态」，不是某次操作报错：交给左栏空状态去解释与给下一步。
+      setTree(null);
+      setTreeError({ code: e.code || '', message: errText(e) });
       return null;
     }
   }, [api, select]);
@@ -427,19 +497,29 @@ function GitPage(props) {
     }
   }, [api]);
 
+  // 首屏：先向 Host 要 info（默认仓库 / 后端状态），再定目标仓库。
   React.useEffect(() => {
     let alive = true;
     Promise.resolve()
       .then(() => props.loadInfo())
-      .then((i) => { if (alive) { setInfo(i); return refresh(); } }, (e) => { if (alive) setError(errText(e)); })
-      .then((t) => {
-        if (!alive || !t) return;
-        // 首屏选中当前分支；之后由 [selected] 的副作用去加载它。
-        const cur = t.nodes.find((n) => n.current);
-        if (cur && !selectedRef.current) select(cur.version);
-      });
+      .then((i) => {
+        if (!alive) return;
+        setInfo(i);
+        setRepo(readRepoOverride() || i.repo || '');
+      }, (e) => { if (alive) setError(errText(e)); });
     return () => { alive = false; };
   }, []);
+
+  // 仓库变了（首屏或手选）：清掉上一份现场，再按新仓库重读整棵树。
+  React.useEffect(() => {
+    if (!repo) return;
+    loaded.current.clear();
+    setTree(null);
+    setShow(null);
+    setTreeError(null);
+    select(null);
+    refresh();
+  }, [repo, refresh]);
 
   // 选中的版本变了（或首次拿到树）就把详情拉一次。
   React.useEffect(() => {
@@ -485,6 +565,30 @@ function GitPage(props) {
     return found;
   }, [tree]);
 
+  /** 切到另一个仓库：记住选择并重载（上一份树与现场全部作废）。 */
+  const switchRepo = React.useCallback((next) => {
+    const clean = String(next || '').trim();
+    setRepoDraft(null);
+    if (!clean || clean === repo) return;
+    writeRepoOverride(clean);
+    setRepo(clean);
+  }, [repo]);
+
+  /** 在选中的仓库里跑 init（幂等）——NOT_FOUND 空状态上的主按钮。 */
+  const initRepo = React.useCallback(async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/version/init', { method: 'POST', body: {} });
+      setNotice(`已初始化 ${repo}`);
+      await refresh();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [api, repo, refresh]);
+
   const run = React.useCallback(async (fn, okText) => {
     setBusy(true);
     setNotice('');
@@ -510,6 +614,9 @@ function GitPage(props) {
     loaded.current.clear();
   }, `${version} 已完成`);
 
+  /** 提示词里的目标仓库 = 面板当前选中的那个（不是 Host 的默认值）。 */
+  const promptInfo = info ? { ...info, repo: repo || info.repo } : null;
+
   /** 提问：把树 + 里 @ 到的分支现场 + 问题拼成提示词，交给 dsh 会话。 */
   const send = React.useCallback(async () => {
     const question = text.trim();
@@ -528,7 +635,7 @@ function GitPage(props) {
         }
         shows.push(cached);
       }
-      const prompt = askPrompt(info, tree, shows, question, names);
+      const prompt = askPrompt(promptInfo, tree, shows, question, names);
       const res = await sendPrompt(prompt);
       setText('');
       setNotice(`已交给 DSH（${res && res.sessionId ? `会话 ${String(res.sessionId).slice(0, 8)}…` : '新会话'}）`);
@@ -537,37 +644,37 @@ function GitPage(props) {
     } finally {
       setBusy(false);
     }
-  }, [text, info, tree, mentionsIn, api, sendPrompt]);
+  }, [text, promptInfo, tree, mentionsIn, api, sendPrompt]);
 
   const askTree = React.useCallback(async () => {
-    if (!tree || !info) return;
+    if (!tree || !promptInfo) return;
     setBusy(true);
     setError('');
     try {
-      await sendPrompt(treePrompt(info, tree));
+      await sendPrompt(treePrompt(promptInfo, tree));
       setNotice('已请 DSH 讲解整棵树');
     } catch (e) {
       setError(errText(e));
     } finally {
       setBusy(false);
     }
-  }, [tree, info, sendPrompt]);
+  }, [tree, promptInfo, sendPrompt]);
 
   const askVersion = React.useCallback(async (version) => {
-    if (!info) return;
+    if (!promptInfo) return;
     setBusy(true);
     setError('');
     try {
       const s = loaded.current.get(version) || await loadVersion(version);
       if (!s) return;
-      await sendPrompt(versionPrompt(info, s, ''));
+      await sendPrompt(versionPrompt(promptInfo, s, ''));
       setNotice(`已请 DSH 讲解 ${version}`);
     } catch (e) {
       setError(errText(e));
     } finally {
       setBusy(false);
     }
-  }, [info, sendPrompt, loadVersion]);
+  }, [promptInfo, sendPrompt, loadVersion]);
 
   const rows = tree ? flatten(tree.nodes) : [];
   const statusText = info ? (info.status === 'running' ? '后端已连接' : `后端 ${info.status}`) : '正在连接 dsh-git…';
@@ -575,9 +682,26 @@ function GitPage(props) {
   return h('div', { style: S.page, 'data-dsh-git-shell': '' },
     h('div', { style: S.bar },
       h('span', { style: S.title }, 'dsh-git'),
-      h('span', { style: { ...S.dim, ...S.mono, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, info ? info.repo : ''),
+      repoDraft !== null
+        ? h('div', { style: S.repoEditor },
+          h('input', {
+            autoFocus: true, style: S.field, value: repoDraft, placeholder: '仓库绝对路径，如 D:/work/my-repo',
+            'aria-label': '目标仓库路径',
+            onChange: (e) => setRepoDraft(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') switchRepo(repoDraft);
+              if (e.key === 'Escape') setRepoDraft(null);
+            },
+          }),
+          h('button', { type: 'button', style: S.btnPrimary, onClick: () => switchRepo(repoDraft) }, '应用'),
+          h('button', { type: 'button', style: S.btn, onClick: () => setRepoDraft(null) }, '取消'))
+        : h('button', {
+          type: 'button', style: S.repoBtn, title: `${repo || '（未指定仓库）'} —— 点击切换目标仓库`,
+          'data-dsh-git-repo': '',
+          onClick: () => setRepoDraft(repo),
+        }, repo || '（未指定仓库）'),
       h('span', { style: S.grow }),
-      notice ? h('span', { style: { ...S.dim, color: 'var(--dsw-alias-accent, #2f7bf6)' } }, notice) : null,
+      notice ? h('span', { style: { ...S.dim, color: C.accent } }, notice) : null,
       error ? h('span', { style: { ...S.dim, ...S.err, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: error }, error) : null,
       h('span', { style: S.dim }, h('span', { style: S.dot }), statusText),
       h('button', { type: 'button', style: S.btn, onClick: () => { refresh(); if (selected) loadVersion(selected); } }, '刷新'),
@@ -588,18 +712,28 @@ function GitPage(props) {
           ? rows.map(({ node, depth }) => h(TreeRow, {
             key: node.version, node, depth, selected, onSelect: select, onMention: mention,
           }))
-          : h('div', { style: { ...S.dim, padding: 8 } }, info && info.status !== 'running' ? (info.error || '后端未就绪') : '正在读取版本树…'),
+          : h('div', { style: { ...S.dim, padding: '10px 8px' } }, treeError
+            ? '版本树读取失败（右侧看原因）'
+            : (info && info.status !== 'running' ? (info.error || '后端未就绪') : '正在读取版本树…')),
         tree && tree.problems.length
           ? h('div', { style: { ...S.err, padding: '8px 6px', fontSize: 12 } }, tree.problems.map((p) => h('div', { key: p }, `! ${p}`)))
           : null),
       h('div', { style: S.right },
-        h('div', { style: S.detail }, h(VersionDetail, {
-          show, busy,
-          onSwitch,
-          onDone,
-          onAskVersion: askVersion,
-          onMention: mention,
-        })))),
+        h('div', { style: S.detail },
+          treeError
+            ? h(TreeFallback, {
+              error: treeError, repo, busy,
+              onInit: initRepo,
+              onPick: () => setRepoDraft(repo || ''),
+              onRetry: refresh,
+            })
+            : h(VersionDetail, {
+              show, busy,
+              onSwitch,
+              onDone,
+              onAskVersion: askVersion,
+              onMention: mention,
+            })))),
     h('div', { style: S.ask },
       picker
         ? h('div', { style: S.picker },
@@ -641,20 +775,27 @@ async function fetchInfo() {
   return info;
 }
 
-/** 走同源代理调后端：解包 { ok, data } 信封，失败抛带 code 的错误。 */
+/** 走同源代理调后端：解包 { ok, data } 信封，失败抛带 code 的错误（面板靠 code 区分 NOT_FOUND）。 */
 async function callApi(path, options) {
   const opts = options && typeof options === 'object' ? options : {};
-  const res = await fetch(`/dsh-git${path}`, {
-    method: opts.method || 'GET',
+  const repo = typeof opts.repo === 'string' ? opts.repo.trim() : '';
+  const method = opts.method || 'GET';
+  const isRead = method === 'GET' || method === 'HEAD';
+  // 目标仓库走 query（读）或 body（写）：Host 代理会把它转给后端并统一补上。
+  const query = isRead && repo ? `?repo=${encodeURIComponent(repo)}` : '';
+  const body = isRead ? undefined : JSON.stringify({ ...(opts.body || {}), ...(repo ? { repo } : {}) });
+  const res = await fetch(`/dsh-git${path}${query}`, {
+    method,
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json; charset=utf-8', accept: 'application/json' },
-    ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
+    ...(body ? { body } : {}),
   });
   const payload = await res.json().catch(() => null);
   if (!payload) throw new Error(`dsh-git 接口返回非 JSON（HTTP ${res.status}）`);
   if (payload.ok === false) {
-    const code = payload.code ? `${payload.code}: ` : '';
-    throw new Error(`${code}${payload.error || `HTTP ${res.status}`}`);
+    const err = new Error(`${payload.code ? `${payload.code}: ` : ''}${payload.error || `HTTP ${res.status}`}`);
+    err.code = payload.code || '';
+    throw err;
   }
   return payload.data;
 }
@@ -672,7 +813,7 @@ function apply(ctx) {
   const face = {
     loadInfo,
     api: (path, options) => callApi(path, options),
-    sendPrompt: (text) => submitPrompt(ctx, text, (infoCache && infoCache.repo) || ''),
+    sendPrompt: (text, repo) => submitPrompt(ctx, text, String(repo || (infoCache && infoCache.repo) || '')),
   };
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main',
@@ -691,5 +832,5 @@ exports.PANEL_ID = PANEL_ID;
 exports.inject = inject;
 exports.GitIcon = GitIcon;
 exports.apply = apply;
-exports.__test__ = { treePrompt, versionPrompt, askPrompt, treeLines, showBlock, flatten, submitPrompt };
+exports.__test__ = { treePrompt, versionPrompt, askPrompt, treeLines, showBlock, flatten, submitPrompt, callApi, readRepoOverride, writeRepoOverride };
 return module.exports},meta:()=>({stylesheets:{}})});

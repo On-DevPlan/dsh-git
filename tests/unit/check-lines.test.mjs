@@ -29,6 +29,15 @@ test('当前仓库：门禁通过且无登记项（基线空表 = 验收完全�
   assert.equal(r.registrySize, 0);
 });
 
+test('结构性豁免：只放行清单里的文件，且必须在输出里列出来（不静默放过）', async () => {
+  const mod = await import('../../scripts/check-lines.mjs');
+  // 只有 dsh 客户端的单文件模块表拆不开——这条豁免面必须小得能一眼看完。
+  assert.deepEqual([...mod.UNSPLITTABLE], ['plugin/lib/client.js']);
+  const r = mod.checkLines();
+  assert.equal(r.errors.length, 0, r.errors.join('\n'));
+  assert.ok(r.relaxed.some((x) => x.startsWith('plugin/lib/client.js:')), `豁免文件应出现在 relaxed 里：${r.relaxed}`);
+});
+
 test('阈值语义：登记只许降不许升、过期登记强制清理', async () => {
   // checkLines 读的是 scripts/line-lint-registry.json；这里只验证判定规则的
   // 关键分支——用一份临时 registry 不现实（脚本读固定路径），故断言规则常量

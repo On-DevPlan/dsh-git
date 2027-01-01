@@ -35,6 +35,14 @@ const SCAN_RE = /\.(ts|tsx|js|jsx|mjs|css)$/;
 // 靠「拆文件」没有意义。
 const GENERATED_RE = /\.generated\.ts$/;
 
+// 结构性不可拆的文件：**只放行明确列出的路径**，并在输出里逐个打印，不静默。
+//
+// plugin/lib/client.js 是 dsh 客户端的 lazy-CJS 模块表：宿主对每个文件只 eval 一次
+// 一个 factory，没有 import；require('./x.js') 只认构建期声明过的 chunk（要清单 +
+// 打包步骤），而本插件是「零构建、装完即跑」的设计。所以它拆不开——与
+// eslint.config.js 里单文件字符数对它的豁免是同一条理由。
+// 代价说清楚：这个文件不参与行数门禁，压缩它靠人工评审，不靠这道闸门。
+export const UNSPLITTABLE = new Set(['plugin/lib/client.js']);
 function sourceFiles(dir = ROOT, prefix = '') {
   const out = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -96,8 +104,12 @@ export function checkLines() {
   const seen = new Set();
 
   for (const file of sourceFiles()) {
-    const lines = countLines(readFileSync(join(ROOT, file), 'utf8'));
     seen.add(file);
+    if (UNSPLITTABLE.has(file)) {
+      relaxed.push(`${file}: ${countLines(readFileSync(join(ROOT, file), 'utf8'))} 行（结构性不可拆，不计量）`);
+      continue;
+    }
+    const lines = countLines(readFileSync(join(ROOT, file), 'utf8'));
     if (lines > LIMIT_HARD) {
       errors.push(`${file}: ${lines} 行 > ${LIMIT_HARD}（严禁）——必须拆分/精简，登记不放行`);
     } else if (lines > LIMIT_WARN) {
@@ -118,6 +130,8 @@ export function checkLines() {
   for (const [file, cap] of Object.entries(registry)) {
     if (!seen.has(file)) {
       errors.push(`registry: ${file} 已不存在，请移除登记（上限 ${cap}）`);
+    } else if (UNSPLITTABLE.has(file)) {
+      errors.push(`registry: ${file} 已列入结构性豁免，登记已失效，请移除（上限 ${cap}）`);
     } else {
       const lines = countLines(readFileSync(join(ROOT, file), 'utf8'));
       if (lines <= LIMIT_OK) {
@@ -149,6 +163,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
   }
   const r = checkLines();
   console.log(`行数门禁：≤${LIMIT_OK} 干净 / ${LIMIT_OK + 1}-${LIMIT_WARN} 必须登记 / >${LIMIT_WARN} 严禁（当前登记 ${r.registrySize} 项）`);
+  if (r.relaxed.length) {
+    console.log('结构性豁免（不计量，靠评审盯着）：');
+    for (const x of r.relaxed) console.log('  · ' + x);
+  }
   if (r.warnings.length) {
     console.log('警告:');
     for (const w of r.warnings) console.log('  ! ' + w);

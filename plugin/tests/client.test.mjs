@@ -29,6 +29,7 @@ function fakeStorage() {
   return {
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
   };
 }
 
@@ -189,4 +190,52 @@ test('提问：空提示词直接拒（不往 dsh 里塞空轮次）', async () 
   const ctx = fakeCtx();
   await assert.rejects(() => client.__test__.submitPrompt(ctx, '   ', 'D:/work/demo'));
   assert.equal(ctx.prompts.length, 0);
+});
+
+// ── 目标仓库：面板的一等状态 ────────────────────────────────────────────────
+//
+// go-read 的现场：面板以前永远去读插件自己所在的仓库（tree.json 不在那儿 → NOT_FOUND）。
+// 现在目标仓库由面板决定并带给每一次调用，下面钉住这三件事。
+
+test('目标仓库覆盖：写入后读得回，清空即删除', () => {
+  const t = client.__test__;
+  t.writeRepoOverride('D:/a_go/proj_1/go-read');
+  assert.equal(t.readRepoOverride(), 'D:/a_go/proj_1/go-read');
+  t.writeRepoOverride('');
+  assert.equal(t.readRepoOverride(), '');
+});
+
+test('后端调用：GET 把目标仓库放 query，POST 放 body', async () => {
+  const seen = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url, init });
+    return { status: 200, json: async () => ({ ok: true, data: { fine: true } }) };
+  };
+  try {
+    await client.__test__.callApi('/api/version/tree', { repo: 'D:/a b/repo' });
+    assert.equal(seen[0].url, '/dsh-git/api/version/tree?repo=D%3A%2Fa%20b%2Frepo');
+    await client.__test__.callApi('/api/version/switch', { method: 'POST', body: { version: 'v1' }, repo: 'D:/x' });
+    assert.equal(seen[1].url, '/dsh-git/api/version/switch');
+    assert.deepEqual(JSON.parse(seen[1].init.body), { version: 'v1', repo: 'D:/x' });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('后端错误：抛出带 code 的错误（面板据此区分 NOT_FOUND 给引导）', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    status: 404,
+    json: async () => ({ ok: false, code: 'NOT_FOUND', error: '找不到 tree.json' }),
+  });
+  try {
+    await assert.rejects(() => client.__test__.callApi('/api/version/tree'), (err) => {
+      assert.equal(err.code, 'NOT_FOUND');
+      assert.match(err.message, /NOT_FOUND: 找不到 tree.json/);
+      return true;
+    });
+  } finally {
+    globalThis.fetch = real;
+  }
 });
