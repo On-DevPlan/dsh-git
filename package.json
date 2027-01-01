@@ -1,0 +1,51 @@
+{
+  "name": "dsh-git",
+  "version": "0.1.0",
+  "description": "本机工具：TypeScript 版 CLI 与 Web 面板同源",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "dsh-git": "./bin/git.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "assets"
+  ],
+  "scripts": {
+    "start": "pnpm build && node bin/git.mjs serve",
+    "dev": "node --import tsx src/runtime/cli.ts serve --no-open",
+    "dev:serve": "node --import tsx src/runtime/cli.ts serve --no-open",
+    "link:local": "node scripts/link-local.mjs",
+    "unlink:local": "node scripts/link-local.mjs --unlink",
+    "gen:actions": "node --import tsx scripts/gen-actions.mjs",
+    "gen": "pnpm run gen:actions",
+    "build": "pnpm run gen && tsc -b tsconfig.node.json",
+    "typecheck": "pnpm run gen && tsc -b tsconfig.node.json",
+    "lint": "eslint .",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:unit": "node --import tsx --test tests/unit/*.test.mjs",
+    "check:lines": "node scripts/check-lines.mjs",
+    "test": "pnpm run check:lines && pnpm run lint && pnpm run typecheck && pnpm run build && pnpm run test:smoke && pnpm run test:unit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "eslint": "^10.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.71.0"
+  },
+  "engines": {
+    "node": ">=18.2"
+  }
+}
