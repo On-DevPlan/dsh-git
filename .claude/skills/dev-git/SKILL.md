@@ -46,6 +46,13 @@ description: dsh-git 的开发者 skill（项目级，.claude/skills/dev-git）�
   - `pnpm check:lines` —— 单文件行数门禁（≤600 干净 / 601-800 必须登记 /
     >800 严禁；登记在 `scripts/line-lint-registry.json`，只许降不许升）
   - `pnpm start` —— 构建并启动服务
+  - `pnpm run link:local` —— 把 PATH 上现成的 `dsh-git` 启动器覆盖成转发到本仓库
+    （PATH 不动、已开终端立即生效；`unlink:local` 按备份还原）
+  - `pnpm run enable:dsh` —— 把 `plugin/` link 进 dsh profile 并自检（`--dry-run` /
+    `--auto` / `--profile` / `--dsh-home`）：engines.dsh → 建 profile → add →
+    `--dump-config` 恰好一条 `- id: dsh-git` → 查 dist 与 PATH 上的 CLI
+  - `pnpm run build` 末尾自动跑 `link-local --auto` + `enable-dsh --auto`：**本机在用
+    的那份始终是刚构建的产物**；两个钩子只维护已有落点，失败只告警、不挡构建与 CI
 - 代码地图（**前后端是两条目录线，不是同一个模块目录里的两半**）：
   - `src/runtime/` —— CLI / HTTP / 路由注册与参数校验；`types/` 是 action 与模块的类型契约
   - `src/core/` —— 存储（JsonStore 类）、路径、端口等通用能力（Node 侧）

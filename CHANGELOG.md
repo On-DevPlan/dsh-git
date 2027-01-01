@@ -11,6 +11,20 @@
 
 ### Added
 
+- **本地开发链路（改完立刻是本机在用的那份）**：`pnpm run link:local` 把 PATH 上现成的
+  `dsh-git` 启动器原地覆盖成转发到本仓库（PATH 一字不动，已开终端立即生效；
+  `unlink:local` 按备份还原）；`pnpm run build` 结束后自动跑 `link-local --auto` 与
+  `enable-dsh --auto`，构建产物即本机正在用的那份，两个钩子只维护已有落点、失败只告警不挡构建。
+- **`pnpm run enable:dsh`**：一条命令把 `plugin/` 装进 dsh profile 并自检——dsh 版本对
+  `engines.dsh` → profile 不存在按 web 模板建 → `dsh plugin add -w plugin/`（已 link 则跳过）→
+  `--dump-config` 恰好一条 `- id: dsh-git` → 查 `dist/index.js` 与 PATH 上的 CLI。
+  支持 `--profile` / `--dsh-home` / `--dry-run` / `--auto`，复跑幂等。
+- **发布就绪**：两个包补齐 `repository` / `homepage` / `bugs` / `license` / `keywords` /
+  `publishConfig`，根包 `files` 带上 README 与 CHANGELOG；新增 README（安装、使用、
+  本地开发、发布说明）。仍不自动发版：无 CI 发布工作流，`version` 由维护者手动 bump。
+- **启用脚本测试**：`tests/unit/enable-dsh.test.mjs` —— dry-run 不落盘、`--auto` 的三条
+  跳过路径确实不调 dsh（假 dsh 打标记）、半成品 profile 不改 package.json、临时 profile
+  真启用后复跑幂等。
 - **version 模块（分支即版本）**：`init / new / switch / back / next / done / status / tree / show /
   doctor / export / import / abandon` 共 13 条 action，CLI 与 HTTP 同源；
   `tree` 给整棵树 + 每个版本的 git 摘要，`show <版本>` 只读加载单个分支现场（不切工作区）。

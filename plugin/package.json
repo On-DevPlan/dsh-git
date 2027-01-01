@@ -43,5 +43,17 @@
     "git",
     "version-branch"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/On-DevPlan/dsh-git.git",
+    "directory": "plugin"
+  },
+  "homepage": "https://github.com/On-DevPlan/dsh-git/tree/main/plugin#readme",
+  "bugs": {
+    "url": "https://github.com/On-DevPlan/dsh-git/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT"
 }
