@@ -16,7 +16,7 @@
 //
 // 提问走 dsh 自己的链路（Host 这边不参与）：同一个仓库复用同一个 DSH 会话，
 // 切到完全权限后在队列里追加一轮 prompt；不切到对话页，留在本面板。
-window.__ModuleLoader__.load({id:`dsh-git`,factory:require=>{const module={exports:{}};const exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});
+window.__ModuleLoader__.load({id:`dsh-git-plugin`,factory:require=>{const module={exports:{}};const exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});
 const React = require('react');
 const h = React.createElement;
 
@@ -173,13 +173,7 @@ function showBlock(show) {
 }
 
 function head(info) {
-  return [
-    '你在 DeepSeek Harness 的 dsh-git 面板里。',
-    `目标仓库：${info.repo}`,
-    '',
-    CLI_HELP,
-    '',
-  ].join('\n');
+  return ['你在 DeepSeek Harness 的 dsh-git 面板里。', `目标仓库：${info.repo}`, '', CLI_HELP, ''].join('\n');
 }
 
 function treePrompt(info, tree) {
@@ -395,7 +389,15 @@ function GitPage(props) {
   const [error, setError] = React.useState('');
   const [picker, setPicker] = React.useState(null);
   const loaded = React.useRef(new Map());
+  // 最新选中的版本（同步值）：晚到的 show 响应不能盖掉用户后来点的选择。
+  const selectedRef = React.useRef(null);
   const textRef = React.useRef(null);
+
+  /** 选中一个版本（唯一入口，保证 selectedRef 与 state 同步）。 */
+  const select = React.useCallback((version) => {
+    selectedRef.current = version;
+    setSelected(version);
+  }, []);
 
   const refresh = React.useCallback(async () => {
     try {
@@ -403,20 +405,20 @@ function GitPage(props) {
       setTree(next);
       setError('');
       const cur = next.nodes.find((n) => n.current);
-      if (cur && !selected) setSelected(cur.version);
+      if (cur && !selectedRef.current) select(cur.version);
       return next;
     } catch (e) {
       setError(errText(e));
       return null;
     }
-  }, [api, selected]);
+  }, [api, select]);
 
   const loadVersion = React.useCallback(async (version) => {
-    setSelected(version);
     try {
       const s = await api(`/api/version/show/${encodeURIComponent(version)}`);
       loaded.current.set(version, s);
-      setShow(s);
+      // 只画仍然是当前选中项的现场；用户中途切了别的版本就丢掉这份响应。
+      if (selectedRef.current === version) setShow(s);
       setError('');
       return s;
     } catch (e) {
@@ -432,8 +434,9 @@ function GitPage(props) {
       .then((i) => { if (alive) { setInfo(i); return refresh(); } }, (e) => { if (alive) setError(errText(e)); })
       .then((t) => {
         if (!alive || !t) return;
+        // 首屏选中当前分支；之后由 [selected] 的副作用去加载它。
         const cur = t.nodes.find((n) => n.current);
-        if (cur) loadVersion(cur.version);
+        if (cur && !selectedRef.current) select(cur.version);
       });
     return () => { alive = false; };
   }, []);
@@ -583,7 +586,7 @@ function GitPage(props) {
       h('div', { style: S.left, 'data-dsh-git-tree': '' },
         tree
           ? rows.map(({ node, depth }) => h(TreeRow, {
-            key: node.version, node, depth, selected, onSelect: setSelected, onMention: mention,
+            key: node.version, node, depth, selected, onSelect: select, onMention: mention,
           }))
           : h('div', { style: { ...S.dim, padding: 8 } }, info && info.status !== 'running' ? (info.error || '后端未就绪') : '正在读取版本树…'),
         tree && tree.problems.length

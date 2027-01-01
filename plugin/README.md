@@ -55,4 +55,10 @@ dsh plugin --profile web add ./plugin
 
 ```bash
 node --test plugin/tests/*.test.mjs     # 本包契约测试（无外部依赖）
+pnpm run test:e2e                       # 真 dsh Web + 无头 Chrome 的端到端（在仓库根跑）
 ```
+
+`test:e2e` 全程隔离（临时 `DSH_HOME` / `DSH_GIT_HOME` / 临时 git 仓库 / 随机端口 / 本地假模型），
+在真实 dsh 0.4 Web 里点开侧栏「dsh-git」并断言：版本树渲染、点树行只读加载分支、`@` 多分支
+提问的提示词内容、同一仓库复用同一会话、切/完成版本真正改到后端。需要 Chrome（`DSH_GIT_CHROME`
+可指定路径），`DSH_GIT_E2E_SHOT=<png>` 会留下最后一屏截图。

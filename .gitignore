@@ -11,6 +11,8 @@ src/web/frontend/public/
 
 # 本地验证用的临时仓库（真实 git 操作跑在这上面）
 .tmp-e2e/
+# 本机临时工具与产物（隔离脚本、e2e 日志与截图）
+.tool/
 tsbuildinfo
 *.tsbuildinfo
 pnpm-lock.yaml

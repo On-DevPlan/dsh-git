@@ -33,6 +33,7 @@
     "test:smoke": "node tests/smoke.mjs",
     "test:unit": "node --import tsx --test tests/unit/*.test.mjs",
     "test:plugin": "node --test plugin/tests/*.test.mjs",
+    "test:e2e": "pnpm run build && node scripts/e2e.mjs",
     "check:lines": "node scripts/check-lines.mjs",
     "test": "pnpm run check:lines && pnpm run lint && pnpm run typecheck && pnpm run build && pnpm run test:smoke && pnpm run test:unit && pnpm run test:plugin"
   },
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "eslint": "^10.0.0",
+    "playwright-core": "1.65.1",
     "tsx": "^4.19.0",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.71.0"

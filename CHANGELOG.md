@@ -33,6 +33,9 @@
 - **跨域支持**：标准 CORS 头与 OPTIONS 预检；`serve --allow-origin <来源>` 收紧来源。
 - **命令行别名**：一条命令支持多个路径（如 `events` 与 `watch`），帮助里列出别名。
 - **行数门禁**：`pnpm check:lines` —— ≤600 干净 / 601-800 必须登记 / >800 严禁。
+- **插件端到端测试**：`pnpm run test:e2e` —— 真实 dsh 0.4 Web + 无头 Chrome + 本地假模型，
+  全程隔离（临时 `DSH_HOME` / `DSH_GIT_HOME` / 临时仓库 / 随机端口），断言版本树渲染、点树行
+  只读加载分支、`@` 多分支提问的提示词内容、同一仓库复用同一会话、切/完成版本真正改到后端。
 - **三级 help**：`help` 与 `--help` 同义，按「概览 → 模块 → 单条」逐层披露；
   `help <模块>` / `<模块> --help` / `help <命令>` / `<命令> --help` 落到同一份渲染，
   `help --all` 保留全表供 grep。单条详情逐字段展开 `.describe()` 的说明。
@@ -62,6 +65,10 @@
 
 ### Fixed
 
+- 插件浏览器半边在 dsh 里根本不加载：bundle 的模块 id 写的是 `dsh-git`，而 dsh 客户端按**包名**
+  （`dsh-git-plugin`）物化模块，于是 `apply` 永远不被调用、侧栏没有入口。模块 id 改回包名。
+- 面板切版本/点树行与首屏加载竞态：先发出的 `show` 响应晚到会盖掉用户后来点的版本，右栏
+  停在旧版本。选中改成同步 ref（`select`）+ 响应落屏前比对，只画仍是当前选中项的那份。
 - 面板开着时 Ctrl+C 退不掉：`server.close()` 会等已有连接自行断开，而面板常驻的
   SSE 长连不会自断，回调永远等不到。关停改为先 `closeAllConnections()` 再等 close
   （`runtime/server.ts#shutdownServer`），并补了「有活跃 SSE 时关停必须及时结束」的回归测试。
