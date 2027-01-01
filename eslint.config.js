@@ -149,6 +149,15 @@ export default tseslint.config(
   // 新模块零配置，也不会随枚举过期。
 
   {
+    // dsh 插件的浏览器半边（plugin/lib/client.js）**必须是一个文件**：
+    // dsh 客户端的模块表单次 eval 一个 factory，没有 import，也没有构建步骤
+    // （拆成多个文件得引打包器）。所以「单文件字符数」这条产品约束在这里
+    // 结构上做不到——明确豁免，并只针对这一个文件，不强扩散到其它代码。
+    files: ['plugin/lib/client.js'],
+    rules: { 'local/max-file-chars': 'off' },
+  },
+
+  {
     // 浏览器侧的边界：src/web/ 以下**只准跑在浏览器里**。
     //
     // 这条规则是**目录级**的，不枚举具体页面/模块——新建 pages/<页>/ 自动被覆盖，

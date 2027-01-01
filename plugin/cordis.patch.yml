@@ -1,0 +1,6 @@
+# dsh bundle layer for dsh-git.
+# One Loader entry: its package root is the Host plugin (lib/index.js) and its
+# `dsh.client` export (lib/client.js) is the browser half served under /plugins.
+- insert:
+    - id: dsh-git
+      name: 'dsh-git-plugin'

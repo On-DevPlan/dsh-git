@@ -11,6 +11,15 @@
 
 ### Added
 
+- **version 模块（分支即版本）**：`init / new / switch / back / next / done / status / tree / show /
+  doctor / export / import / abandon` 共 13 条 action，CLI 与 HTTP 同源；
+  `tree` 给整棵树 + 每个版本的 git 摘要，`show <版本>` 只读加载单个分支现场（不切工作区）。
+  本地元数据目录 `.dsh-git/`、快照根 `~/.dsh-git/snapshots`（`DSH_GIT_HOME` 可覆写），
+  每条命令支持 `--repo <仓库路径>`。
+- **dsh 插件（`plugin/`）**：DeepSeek Harness 0.4.x 原生插件——Host 半边（`/dsh-git/info`、
+  同源代理 `/dsh-git/api/*`、按需自动拉起后端并随生命周期回收）与浏览器半边（`main`/`sidebar`
+  注入点：版本树 + 分支现场 + 支持 `@分支` 的提问框，走 dsh 会话链路）。
+- **dsh-git skill**：`assets/dsh-git/SKILL.md` 补齐版本树命令与 dsh 插件用法。
 - **action 层泛型化**：action 类继承 `ActionBase<typeof input>`，handler 统一
   `override run(ctx: ActionInput<this['_input']>)`——入参类型由基类泛型推导
   （不再手写 `z.output`），出参由实现推断（实现即契约）。

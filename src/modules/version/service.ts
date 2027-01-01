@@ -66,6 +66,15 @@ export async function init(opts: InitOptions = {}, cwd = process.cwd()): Promise
   const warnings: string[] = [];
 
   if (!(await git.isGitRepo(cwd))) await git.gitInit(cwd);
+  // 嵌在别的仓库里时 git 会解析到外层仓库：此时建根分支 / 切孤儿分支动的是别人的仓库。
+  // 面板会把用户给的 `repo` 路径原样传进来（可能是子目录），所以这道闸必须在。
+  const top = await git.topLevel(cwd);
+  if (top && resolve(top) !== resolve(cwd)) {
+    throw badInput(
+      `${cwd} 不是仓库根（它在外层仓库 ${top} 里）。dsh-git 的 tree.json 必须落在仓库根，` +
+        `请把 --repo 指到仓库根，或先在那里 git init。`,
+    );
+  }
 
   const root = 'v0';
   const rootBranch = treeLib.branchName(prefix, root);
