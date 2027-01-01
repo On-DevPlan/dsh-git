@@ -76,7 +76,7 @@ test('info：owner 拿到 200 与 apiBase / cli / repo；非 owner 一律 403', 
   HOST.apply(ctx, { autoStart: false, dshGitUrl: OFFLINE_URL, repo: process.cwd(), cli: 'dsh-git' });
   const ok = await call(ctx, { kind: 'exact', path: '/dsh-git/info' }, { method: 'GET', url: '/dsh-git/info', headers: {}, peer: owner });
   assert.equal(ok.status, 200);
-  assert.equal(ok.body.name, 'dsh-git-plugin');
+  assert.equal(ok.body.name, '@flowot/dsh-git-plugin');
   assert.equal(ok.body.status, 'stopped', 'autoStart=false 且不可达 → stopped');
   assert.equal(ok.body.apiBase, '/dsh-git/api');
   assert.equal(ok.body.cli, 'dsh-git');

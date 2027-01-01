@@ -32,7 +32,10 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGIN_ROOT = join(REPO_ROOT, 'plugin');
 const CLI_BIN = join(REPO_ROOT, 'bin', 'git.mjs');
 // profile 的 dependencies 里记的是包名（plugin/package.json 的 name）。
-const PLUGIN_NAME = 'dsh-git-plugin';
+const PLUGIN_NAME = '@flowot/dsh-git-plugin';
+// 旧的无 scope 包名：改名后若还留在 profile 里，两包各插一条 `- id: dsh-git`，
+// dsh 启动时重复 entry 直接报错，所以发现旧包名必须先摘掉再装新的。
+const LEGACY_PLUGIN_NAMES = ['dsh-git-plugin'];
 // dump-config 里认的 loader id（plugin/cordis.patch.yml 的 `- id: dsh-git`）。
 const ENTRY_ID = 'dsh-git';
 const CLI_NAME = 'dsh-git';
@@ -158,10 +161,11 @@ async function autoDecision(opts, profileDir, profilePkgPath) {
     return { proceed: false, level: 'info', text: `读不动 ${profilePkgPath}，跳过` };
   }
   const current = pkg.dependencies?.[PLUGIN_NAME];
-  if (isLinkedToRepo(current)) {
+  const legacy = LEGACY_PLUGIN_NAMES.filter((name) => pkg.dependencies?.[name]);
+  if (!legacy.length && isLinkedToRepo(current)) {
     return { proceed: false, level: 'ok', text: `profile「${opts.profile}」已 link 到本仓库（${current}），无需改动` };
   }
-  if (!current) {
+  if (!legacy.length && !current) {
     return { proceed: false, level: 'info', text: `profile「${opts.profile}」没装过 ${PLUGIN_NAME}，跳过；要装跑 pnpm run enable:dsh` };
   }
   // pnpm add -w 只能在 workspace 里跑：dsh 初始化的 profile 都带 pnpm-workspace.yaml；
@@ -169,7 +173,8 @@ async function autoDecision(opts, profileDir, profilePkgPath) {
   if (!existsSync(join(profileDir, 'pnpm-workspace.yaml'))) {
     return { proceed: false, level: 'info', text: `profile「${opts.profile}」缺 pnpm-workspace.yaml（不是 dsh 初始化出来的完整 profile），跳过` };
   }
-  return { proceed: true, text: `把 profile「${opts.profile}」的 ${PLUGIN_NAME} 指回本仓库（当前 ${current}）` };
+  const why = [current ? `当前 ${current}` : '当前未装', legacy.length ? `旧包名 ${legacy.join(', ')}` : ''].filter(Boolean).join('，');
+  return { proceed: true, text: `把 profile「${opts.profile}」的 ${PLUGIN_NAME} 指回本仓库（${why}）` };
 }
 
 function log(kind, text) {
@@ -244,23 +249,29 @@ async function main() {
     log('ok', `profile「${opts.profile}」已按 web 模板建好`);
   }
 
-  // ── 3. 同名依赖但不是本仓库 link 时先摘掉 ─────────────────────────────────
-  // pnpm add <本地目录> 在 package.json 里已有同名依赖时会把 spec 当 registry 名去拉，
-  // 直接 ERR_PNPM_FETCH_404（实测）；所以先 remove 保平安，并把原 profile 备份一份。
+  // ── 3. 迁移：旧包名、或同名但不是本仓库 link 的形态先摘掉 ──────────────────
+  // 两类都要先 remove 再 add：
+  //   · 旧包名 dsh-git-plugin：与新包各插一条 `- id: dsh-git`，dsh 启动即报重复 entry；
+  //   · 同名但不是指向本仓库的 link（如 registry 形态）：pnpm add <本地目录> 会把已有
+  //     的同名 spec 当 registry 名去拉，直接 ERR_PNPM_FETCH_404（实测）。
   const beforePkg = JSON.parse(await readFile(profilePkgPath, 'utf8'));
-  const current = beforePkg.dependencies?.[PLUGIN_NAME];
-  if (current !== undefined && !isLinkedToRepo(current)) {
+  const legacy = LEGACY_PLUGIN_NAMES.filter((name) => beforePkg.dependencies?.[name]);
+  const strayed = beforePkg.dependencies?.[PLUGIN_NAME] !== undefined && !isLinkedToRepo(beforePkg.dependencies[PLUGIN_NAME]);
+  if (legacy.length || strayed) {
     const backupPath = `${profilePkgPath}.bak`;
     if (!existsSync(backupPath)) {
       await writeFile(backupPath, `${JSON.stringify(beforePkg, null, 2)}\n`, 'utf8');
     }
-    log('info', `迁移 ${PLUGIN_NAME}（${current}，非本仓库 link）→ link 本仓库（原 profile 已备份到 ${backupPath}）`);
-    const res = run(dsh, ['plugin', '--profile', opts.profile, 'remove', PLUGIN_NAME], env);
-    if (res.status !== 0) {
-      fail(`移除 ${PLUGIN_NAME} 失败：\n${String(res.stdout || '').slice(-1500)}\n${String(res.stderr || '').slice(-1500)}`);
-      return;
+    const what = [...legacy, ...(strayed ? [`${PLUGIN_NAME}（${beforePkg.dependencies[PLUGIN_NAME]}，非本仓库 link）`] : [])];
+    log('info', `迁移 ${what.join('、')} → ${PLUGIN_NAME} link 本仓库（原 profile 已备份到 ${backupPath}）`);
+    for (const name of [...legacy, ...(strayed ? [PLUGIN_NAME] : [])]) {
+      const res = run(dsh, ['plugin', '--profile', opts.profile, 'remove', name], env);
+      if (res.status !== 0) {
+        fail(`移除 ${name} 失败：\n${String(res.stdout || '').slice(-1500)}\n${String(res.stderr || '').slice(-1500)}`);
+        return;
+      }
+      log('ok', `已从 profile 移除 ${name}`);
     }
-    log('ok', `已从 profile 移除 ${PLUGIN_NAME}`);
   }
 
   // ── 4. 装插件（幂等；没 link 到本仓库就（重）装） ─────────────────────────

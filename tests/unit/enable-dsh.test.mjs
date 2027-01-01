@@ -107,8 +107,8 @@ test('--auto：已 link 本仓库 → 快路径跳过，且不调 dsh', () => {
     const dir = writeProfile(home, 't-linked', {
       name: 'dsh-profile-t-linked',
       private: true,
-      dependencies: { 'dsh-git-plugin': `link:${PLUGIN_ROOT.replace(/\\/g, '/')}` },
-      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-git-plugin'] } },
+      dependencies: { '@flowot/dsh-git-plugin': `link:${PLUGIN_ROOT.replace(/\\/g, '/')}` },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@flowot/dsh-git-plugin'] } },
     });
     const before = readFileSync(join(dir, 'package.json'), 'utf8');
     const res = runEnable(home, ['--profile', 't-linked', '--auto'], {
@@ -133,7 +133,7 @@ test('--auto：半成品 profile（缺 pnpm-workspace.yaml）→ 跳过，不改
     const dir = writeProfile(home, 't-half', {
       name: 'dsh-profile-t-half',
       private: true,
-      dependencies: { 'dsh-git-plugin': '^0.1.0' },
+      dependencies: { '@flowot/dsh-git-plugin': '^0.1.0' },
     });
     const before = readFileSync(join(dir, 'package.json'), 'utf8');
     const res = runEnable(home, ['--profile', 't-half', '--auto'], {
@@ -179,8 +179,8 @@ test('真启用：临时 profile 建好 + link 本仓库 + dump-config 恰好一
     assert.match(first.stdout, /dump-config 里恰好一条 `- id: dsh-git`/);
 
     const pkg = JSON.parse(readFileSync(join(home, 'profiles', 't-real', 'package.json'), 'utf8'));
-    assert.match(String(pkg.dependencies['dsh-git-plugin']), /^link:/, '依赖应是 link: 本仓库');
-    assert.ok(pkg.dsh.profile.bundles.includes('dsh-git-plugin'), 'bundles 应含本插件');
+    assert.match(String(pkg.dependencies['@flowot/dsh-git-plugin']), /^link:/, '依赖应是 link: 本仓库');
+    assert.ok(pkg.dsh.profile.bundles.includes('@flowot/dsh-git-plugin'), 'bundles 应含本插件');
 
     const second = runEnable(home, ['--profile', 't-real']);
     assert.equal(second.status, 0, `复跑失败：\n${second.stdout}\n${second.stderr}`);

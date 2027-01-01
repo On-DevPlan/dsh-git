@@ -77,6 +77,10 @@
 - **行数门禁加「结构性豁免」名单**：`plugin/lib/client.js` 是 dsh 客户端的单文件模块表
   （一次 eval 一个 factory，没有 import，拆开要引打包器），门禁按名单跳过并在**输出里逐个
   列出来**，登记表仍保持空表；eslint 侧同步豁免 max-lines。
+- **包名改为 scope 形式并发到 npm**：根包 `dsh-git` → `@flowot/dsh-git`，插件包
+  `dsh-git-plugin` → `@flowot/dsh-git-plugin`（不带 scope 的两个名字已被第三方占用）。
+  同步改了 `plugin/cordis.patch.yml` 的 `name:` 与 `plugin/lib/client.js` 的模块 id
+  ——dsh 按包名物化客户端模块，漏改就静默没有侧栏入口。**命令名仍是 `dsh-git` 不变。**
 - 纯 CLI 命令的路由声明改为显式 `http: null`；不写（缺省）在装载期报错。
 - 页面不再登记在后端：删除 `core/views.ts`、`web/frontend/registry.ts` 与三方对账测试；页面清单的唯一来源是 `routes/*.ts`。
 - `GET /api/settings` 不再返回 `views`；`setting` 只保存「怎么摆」（分组 / 隐藏 / 顺序），不再校验页面 id 是否存在。

@@ -45,7 +45,7 @@ function loadClient() {
     throw new Error(`未预期的基线模块: ${name}`);
   });
   assert.ok(captured, '客户端 bundle 没有调 __ModuleLoader__.load');
-  assert.equal(captured.id, 'dsh-git-plugin');
+  assert.equal(captured.id, '@flowot/dsh-git-plugin');
   return captured.factory((name) => {
     if (name === 'react') return React;
     throw new Error(`未预期的基线模块: ${name}`);

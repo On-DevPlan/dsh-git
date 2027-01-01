@@ -1,4 +1,4 @@
-# dsh-git-plugin · DeepSeek Harness 插件
+# @flowot/dsh-git-plugin · DeepSeek Harness 插件
 
 把 dsh-git 的版本树做成 dsh 里的一个原页面板：左栏版本树、右栏单分支现场、底部提问框
 （`@分支` 引用多个分支后整段交给 DSH 会话）。不碰 DSH 的会话/执行链路。
@@ -16,7 +16,8 @@
 `node bin/git.mjs serve`，或 PATH 上有 `dsh-git`）。
 
 ```bash
-dsh plugin --profile web add ./plugin
+dsh plugin --profile web add -w ./plugin                  # 本仓库里的本地副本
+dsh plugin --profile web add -w @flowot/dsh-git-plugin   # 或已发布的 npm 包
 ```
 
 装好后侧栏出现「dsh-git」入口；首屏读 `/dsh-git/info`，后端没起时按配置自动拉起。

@@ -1,4 +1,4 @@
-// dsh-git-plugin · DeepSeek Harness（dsh）插件——Host 半边（0.4.x）
+// @flowot/dsh-git-plugin · DeepSeek Harness（dsh）插件——Host 半边（0.4.x）
 //
 // 这一半只做三件事（零外部依赖，只用 Node 内置模块）：
 //   1. 把 dsh-git 后端要用的信息放在一个同源路由上：GET /dsh-git/info
@@ -263,7 +263,7 @@ export function apply(ctx, config = {}) {
       }
       const status = await ensureStarted();
       sendJson(res, 200, {
-        name: 'dsh-git-plugin',
+        name: '@flowot/dsh-git-plugin',
         status,
         error: lastError,
         apiBase: PROXY_PREFIX,

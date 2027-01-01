@@ -3,4 +3,4 @@
 # `dsh.client` export (lib/client.js) is the browser half served under /plugins.
 - insert:
     - id: dsh-git
-      name: 'dsh-git-plugin'
+      name: '@flowot/dsh-git-plugin'

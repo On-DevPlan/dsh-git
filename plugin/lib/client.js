@@ -1,4 +1,4 @@
-// dsh-git-plugin · DeepSeek Harness（dsh）插件——浏览器半边（0.4.x Web Client）
+// @flowot/dsh-git-plugin · DeepSeek Harness（dsh）插件——浏览器半边（0.4.x Web Client）
 //
 // 文件形态 = dsh 客户端的 lazy-CJS 模块表：`window.__ModuleLoader__.load({ id, factory })`，
 // factory 里拿到的 `require` 能取到宿主共享的基线模块（react 等）。手写成普通 JS
@@ -16,7 +16,10 @@
 //
 // 提问走 dsh 自己的链路（Host 这边不参与）：同一个仓库复用同一个 DSH 会话，
 // 切到完全权限后在队列里追加一轮 prompt；不切到对话页，留在本面板。
-window.__ModuleLoader__.load({id:`dsh-git-plugin`,factory:require=>{const module={exports:{}};const exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});
+//
+// 模块 id 必须与**包名**一致（dsh 按包名物化客户端模块）；改名后忘了同步这里，
+// 模块会静默物化不到，apply 永不调用，侧栏就没有入口（CHANGELOG 里记过一次）。
+window.__ModuleLoader__.load({id:`@flowot/dsh-git-plugin`,factory:require=>{const module={exports:{}};const exports=module.exports;Object.defineProperty(exports,Symbol.toStringTag,{value:`Module`});
 const React = require('react');
 const h = React.createElement;
 

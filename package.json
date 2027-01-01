@@ -1,5 +1,5 @@
 {
-  "name": "dsh-git",
+  "name": "@flowot/dsh-git",
   "version": "0.1.0",
   "description": "分支即版本：把 Git 版本树做成可读、可切、可交给 AI 的本地 CLI + HTTP 面板，并带一个 DeepSeek Harness 插件",
   "type": "module",

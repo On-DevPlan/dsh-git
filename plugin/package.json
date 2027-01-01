@@ -1,5 +1,5 @@
 {
-  "name": "dsh-git-plugin",
+  "name": "@flowot/dsh-git-plugin",
   "version": "0.1.0",
   "description": "DeepSeek Harness (dsh) plugin: a native panel for version-branch Git trees — per-version branch loading, @branch questions, and an AI-driven CLI for git operations.",
   "type": "module",

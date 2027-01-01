@@ -16,7 +16,7 @@ dsh-git doctor --fix                          # 一致性体检
 ## 安装
 
 ```bash
-npm i -g dsh-git          # 或 pnpm add -g dsh-git
+npm i -g @flowot/dsh-git          # 或 pnpm add -g @flowot/dsh-git；命令名仍是 dsh-git
 dsh-git version
 ```
 
@@ -38,11 +38,12 @@ dsh-git serve --port 7934    # 起 HTTP 面板（同源 API + /api/api-docs）
 
 ## dsh 插件
 
-`plugin/` 是独立的 npm 包（`dsh-git-plugin`）：把版本树做成 dsh Web 里的一页原生面板
+`plugin/` 是独立的 npm 包（`@flowot/dsh-git-plugin`）：把版本树做成 dsh Web 里的一页原生面板
 （左栏版本树、右栏分支现场、`@分支` 提问框）。装法见 [plugin/README.md](plugin/README.md)。
 
 ```bash
-dsh plugin --profile web add ./plugin     # 或在仓库根跑 pnpm run enable:dsh
+dsh plugin --profile web add -w ./plugin               # 仓库里的本地副本（或在仓库根跑 pnpm run enable:dsh）
+dsh plugin --profile web add -w @flowot/dsh-git-plugin  # 或装已发布的 npm 包
 ```
 
 ## 本地开发：改完立刻就是最新
@@ -71,19 +72,20 @@ pnpm run test:e2e  # 真 dsh Web + 无头 Chrome 的端到端（隔离环境）
 
 | 包 | 目录 | 内容 |
 | --- | --- | --- |
-| `dsh-git` | 仓库根 | CLI + HTTP 后端（`dist/` 构建产物 + `bin/` + `assets/` skills） |
-| `dsh-git-plugin` | `plugin/` | dsh 插件（零构建，`lib/` 直接就是产物） |
+| `@flowot/dsh-git` | 仓库根 | CLI + HTTP 后端（`dist/` 构建产物 + `bin/` + `assets/` skills） |
+| `@flowot/dsh-git-plugin` | `plugin/` | dsh 插件（零构建，`lib/` 直接就是产物） |
 
 ```bash
 pnpm build && pnpm test
 npm pack --dry-run                      # 根包内容
 cd plugin && npm pack --dry-run         # 插件包内容
+npm publish --access public             # 两个包各自在各自目录发
 ```
 
-发布目标（需 owner 拍板）：npm 上 `dsh-git` 与 `dsh-git-plugin` 两个不带 scope 的名字
-**已被第三方占用**（分别指向别的 GitHub 仓库），直接 `npm publish` 会 403。可选做法：
-发到自有 scope（如 `@on-devplan/dsh-git` / `@on-devplan/dsh-git-plugin`，同时改
-`plugin/cordis.patch.yml` 里的 `name:`），或改用别的包名。**改名后要重跑 `pnpm run test:e2e`。**
+为什么带 scope：npm 上不带 scope 的 `dsh-git` 与 `dsh-git-plugin` **已被第三方占用**
+（分别指向别的 GitHub 仓库），直接 publish 会 403。改名时除了两份 `package.json`，
+还**必须同步** `plugin/cordis.patch.yml` 的 `name:` 与 `plugin/lib/client.js` 里的
+模块 id（dsh 按包名物化客户端模块，漏改就静默没有侧栏入口），并重跑 `pnpm run test:e2e`。
 
 本仓库**不**自动发版：没有 CI 发布工作流，`version` 由维护者手动 bump 并打 tag。
 
